@@ -1,0 +1,20 @@
+{
+  "name": "Barely Tracking Stuff",
+  "short_name": "BTS Time",
+  "description": "Local-only time tracker for BTS staff. Exports to the ECRI-AIMS bulk upload format.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F9F9FB",
+  "theme_color": "#0B5BD3",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Time Log", "url": "./#/time", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Calendar", "url": "./#/calendar", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
