@@ -1076,7 +1076,8 @@ function projectModal(p) {
       m.querySelector("[data-del]")?.addEventListener("click", () => { closeModal(); withUndo("Project deleted", ["projects"], () => { S.projects = S.projects.filter((x) => x.id !== p.id); }); });
       f.onsubmit = (ev) => {
         ev.preventDefault();
-        Object.assign(p, { wo: f.wo.value.trim(), name: f.name.value.trim(), site: f.site.value.trim(), defaultResponse: f.defaultResponse.value, defaultBillable: b, color: colour });
+        if (!cleanWO(f.wo.value)) { f.wo.value = ""; return f.wo.reportValidity(); }
+        Object.assign(p, { wo: cleanWO(f.wo.value), name: f.name.value.trim(), site: f.site.value.trim(), defaultResponse: f.defaultResponse.value, defaultBillable: b, color: colour });
         if (isNew) S.projects.push(p);
         // keep the WO snapshot on unexported entries in sync
         S.entries.forEach((e) => { if (e.projectId === p.id && !e.exportedAt) { e.wo = p.wo; e.projectName = p.name; } });
@@ -1212,9 +1213,9 @@ function parseProjectLines(text) {
   for (const raw of text.split(/\r?\n/)) {
     const parts = raw.split(/\t|,/).map((s) => s.trim()).filter(Boolean);
     if (!parts.length) continue;
-    const woIdx = parts.findIndex((p) => /^\d{4,}$/.test(p));
+    const woIdx = parts.findIndex((p) => /^\d{4,}$/.test(cleanWO(p)));
     if (woIdx < 0) continue;
-    const wo = parts[woIdx];
+    const wo = cleanWO(parts[woIdx]);
     const name = parts.filter((_, i) => i !== woIdx).join(" ").trim() || `WO ${wo}`;
     out.push({ wo, name });
   }

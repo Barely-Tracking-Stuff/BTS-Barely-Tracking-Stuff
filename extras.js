@@ -404,7 +404,7 @@ function openPicker(sel, btn, initial = "") {
     const isWo = /^[\d\s-]{3,}$/.test(q);
     el.innerHTML = `<form class="pp-addform" autocomplete="off">
       <div class="pp-form-head">${ic("plus", "sm")}Quick Project</div>
-      <label class="field">Work order<input class="input num" name="wo" required value="${isWo ? esc(q.replace(/\s/g, "")) : ""}" placeholder="e.g. 5990001"></label>
+      <label class="field">Work order<input class="input num" name="wo" required value="${isWo ? esc(cleanWO(q)) : ""}" placeholder="e.g. 5990001"></label>
       <label class="field">Name<input class="input" name="name" value="${isWo ? "" : esc(q)}" placeholder="Optional, e.g. ICU monitor replacement"></label>
       <label class="pp-keep"><input type="checkbox" name="keep"><span>Save it to my projects for next time</span></label>
       <div class="small muted">Leave it unticked to use it just this once. You can still save it later from Projects.</div>
@@ -415,7 +415,7 @@ function openPicker(sel, btn, initial = "") {
     f.querySelector("[data-back]").onclick = () => { closePicker(false); openPicker(sel, btn, q); };
     f.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      const wo = f.wo.value.trim(), keep = f.keep.checked;
+      const wo = cleanWO(f.wo.value), keep = f.keep.checked;
       if (!wo) return f.wo.focus();
       const p = quickProject(wo, f.name.value.trim(), keep);
       if (![...sel.options].some((o) => o.value === p.id)) sel.add(new Option(projLabel(p), p.id));
@@ -524,6 +524,7 @@ function showUpdateReady() {
 }
 // What changed, shown once after an update
 const WHATS_NEW = {
+  "1.17.1": ["Spaces in work order numbers are removed automatically, so 599 0001 is saved as 5990001"],
   "1.17.0": ["Add a project on the spot while logging time: open the project list and pick Add a project", "Use it just once, or tick Save to keep it for next time", "One-off projects show under Used Once on the Projects page so you can save them later"],
   "1.16.0": ["A new app icon", "The tour now covers projects, response codes and settings", "You can have the floating timer pop out when you start a timer (Settings)", "The app tells you when an update is ready"],
 };
@@ -557,7 +558,8 @@ function maybePopOutTimer() {
 // A one-off project is stored like an archived project, so it stays out of the lists but the
 // entries that use it still export with the right work order. Saving it later makes it a normal project.
 function quickProject(wo, name, keep) {
-  let p = S.projects.find((x) => String(x.wo).trim() === wo);
+  wo = cleanWO(wo);
+  let p = S.projects.find((x) => cleanWO(x.wo) === wo);
   if (p) {
     if (keep && (p.oneOff || p.archived)) { keepProject(p, true); return p; }
     if (!p.oneOff && !p.archived) toast(`${p.name} is already in your projects`);
