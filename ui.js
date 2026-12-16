@@ -1026,12 +1026,13 @@ function viewProjects() {
   const wk = {};
   entriesBetween(ws, addDays(ws, 6)).forEach((e) => (wk[e.projectId] = (wk[e.projectId] || 0) + hours(e)));
   const q = PR.q.toLowerCase();
-  const list = S.projects.filter((p) => (PR.archived || !p.archived) && (!q || `${p.wo} ${p.name} ${p.site}`.toLowerCase().includes(q)))
+  const list = S.projects.filter((p) => !p.oneOff && (PR.archived || !p.archived) && (!q || `${p.wo} ${p.name} ${p.site}`.toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (wk[b.id] || 0) - (wk[a.id] || 0) || a.name.localeCompare(b.name));
   return `<div class="page-head"><div><h1>Projects</h1></div><div class="spacer"></div>
     <button class="btn" data-act="projects-copy" title="Copy your project list to send to someone">${ic("copy", "sm")}Copy List</button>
     <button class="btn" data-act="projects-import" title="Paste in a list of work orders">${ic("upload", "sm")}Import</button>
     <button class="btn primary" data-act="project-new">${ic("plus", "sm")}Add Project</button></div>
+  ${oneOffCardHTML()}
   <section class="card">
     <div class="card-head row wrap"><div class="search"><span>${ic("search", "sm")}</span><input class="input" data-pr="q" value="${esc(PR.q)}" placeholder="Search"></div>
       <label class="row small" style="gap:6px">Show archived ${toggleHTML(PR.archived, 'data-act="pr-archived"')}</label></div>

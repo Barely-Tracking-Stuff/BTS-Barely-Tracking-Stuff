@@ -381,6 +381,7 @@ function openPicker(sel, btn, initial = "") {
     items = pool.filter(match).sort(rank);
     const showNone = !words.length && sel.value && sel.options[0]?.value === "";
     if (showNone) items.unshift(null);
+    items.push("ADD");
     idx = Math.min(idx, Math.max(0, items.length - 1));
     let lastGroup = "";
     listEl.innerHTML = items.length ? items.map((p, i) => {
@@ -389,14 +390,43 @@ function openPicker(sel, btn, initial = "") {
         const g = p.pinned ? "Pinned" : "All projects";
         if (g !== lastGroup) { head = `<div class="pp-group">${g}</div>`; lastGroup = g; }
       }
+      if (p === "ADD") return `<div class="pp-item pp-add ${i === idx ? "act" : ""}" role="option" data-i="${i}">${ic("plus", "sm")}<span class="pp-name">${words.length ? `Add "${esc(input.value.trim())}" as a project` : "Add a project"}</span><span class="small muted">once off or saved</span></div>`;
       if (!p) return `<div class="pp-item ${i === idx ? "act" : ""}" role="option" data-i="${i}"><span class="pp-ph">No project</span></div>`;
       return `${head}<div class="pp-item ${i === idx ? "act" : ""} ${p.id === sel.value ? "cur" : ""}" role="option" aria-selected="${p.id === sel.value}" data-i="${i}">
         ${projDot(p)}<span class="pp-name">${esc(p.name)}</span><span class="pp-wo num">${esc(p.wo)}</span>${p.archived ? '<span class="pill">Archived</span>' : ""}
         <button type="button" class="pp-pin ${p.pinned ? "on" : ""}" data-pin="${p.id}" title="${p.pinned ? "Unpin" : "Pin to the top"}" tabindex="-1">${ic("star", "sm")}</button></div>`;
-    }).join("") : `<div class="pp-empty">No projects match "${esc(input.value)}"</div>`;
+    }).join("") : "";
+    if (words.length && items.length === 1) listEl.insertAdjacentHTML("afterbegin", `<div class="pp-empty">No projects match "${esc(input.value)}"</div>`);
     listEl.querySelector(".act")?.scrollIntoView({ block: "nearest" });
   };
+  const showAddForm = () => {
+    const q = input.value.trim();
+    const isWo = /^[\d\s-]{3,}$/.test(q);
+    el.innerHTML = `<form class="pp-addform" autocomplete="off">
+      <div class="pp-form-head">${ic("plus", "sm")}Quick Project</div>
+      <label class="field">Work order<input class="input num" name="wo" required value="${isWo ? esc(q.replace(/\s/g, "")) : ""}" placeholder="e.g. 5990001"></label>
+      <label class="field">Name<input class="input" name="name" value="${isWo ? "" : esc(q)}" placeholder="Optional, e.g. ICU monitor replacement"></label>
+      <label class="pp-keep"><input type="checkbox" name="keep"><span>Save it to my projects for next time</span></label>
+      <div class="small muted">Leave it unticked to use it just this once. You can still save it later from Projects.</div>
+      <div class="row"><button type="button" class="btn sm ghost" data-back>Back</button><span class="spacer"></span><button class="btn sm primary">Use It</button></div></form>`;
+    const f = el.querySelector("form");
+    (isWo ? f.name : f.wo).focus();
+    f.addEventListener("keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Escape") { ev.preventDefault(); closePicker(); } });
+    f.querySelector("[data-back]").onclick = () => { closePicker(false); openPicker(sel, btn, q); };
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const wo = f.wo.value.trim(), keep = f.keep.checked;
+      if (!wo) return f.wo.focus();
+      const p = quickProject(wo, f.name.value.trim(), keep);
+      if (![...sel.options].some((o) => o.value === p.id)) sel.add(new Option(projLabel(p), p.id));
+      sel.value = p.id;
+      closePicker();
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    place();
+  };
   const choose = (i) => {
+    if (items[i] === "ADD") return showAddForm();
     const p = items[i];
     sel.value = p ? p.id : "";
     closePicker();
@@ -411,7 +441,7 @@ function openPicker(sel, btn, initial = "") {
     else if (ev.key === "Escape") { ev.preventDefault(); closePicker(); }
     else if (ev.key === "Tab") closePicker(false);
   });
-  el.addEventListener("mousedown", (ev) => { if (!ev.target.closest("input")) ev.preventDefault(); });
+  el.addEventListener("mousedown", (ev) => { if (!ev.target.closest("input,label,form")) ev.preventDefault(); });
   el.addEventListener("click", (ev) => {
     const pin = ev.target.closest("[data-pin]");
     if (pin) { const p = proj(pin.dataset.pin); p.pinned = !p.pinned; save("projects"); render(); input.focus(); return; }
@@ -494,6 +524,7 @@ function showUpdateReady() {
 }
 // What changed, shown once after an update
 const WHATS_NEW = {
+  "1.17.0": ["Add a project on the spot while logging time: open the project list and pick Add a project", "Use it just once, or tick Save to keep it for next time", "One-off projects show under Used Once on the Projects page so you can save them later"],
   "1.16.0": ["A new app icon", "The tour now covers projects, response codes and settings", "You can have the floating timer pop out when you start a timer (Settings)", "The app tells you when an update is ready"],
 };
 function showWhatsNew() {
@@ -521,3 +552,45 @@ function maybePopOutTimer() {
   if (navigator.userActivation && !navigator.userActivation.isActive) return;
   openMini();
 }
+
+/* ================= Quick (one-off) projects ================= */
+// A one-off project is stored like an archived project, so it stays out of the lists but the
+// entries that use it still export with the right work order. Saving it later makes it a normal project.
+function quickProject(wo, name, keep) {
+  let p = S.projects.find((x) => String(x.wo).trim() === wo);
+  if (p) {
+    if (keep && (p.oneOff || p.archived)) { keepProject(p, true); return p; }
+    if (!p.oneOff && !p.archived) toast(`${p.name} is already in your projects`);
+    return p;
+  }
+  p = { id: uid(), wo, name: name || `WO ${wo}`, site: "", defaultResponse: "", defaultBillable: S.settings.defaultBillable,
+    archived: !keep, oneOff: !keep, color: keep ? nextProjectColour() : 0, createdAt: Date.now() };
+  S.projects.push(p);
+  save("projects");
+  if (keep) toast(`${p.name} saved to your projects`);
+  else toast(`Using ${p.name} just this once`, { label: "Save It", fn: () => keepProject(p) }, 8000);
+  return p;
+}
+function keepProject(p, quiet = false) {
+  Object.assign(p, { oneOff: false, archived: false });
+  if (!p.color) p.color = nextProjectColour();
+  save("projects");
+  refresh();
+  if (!quiet) toast(`${p.name} saved to your projects`);
+}
+function oneOffCardHTML() {
+  const once = S.projects.filter((p) => p.oneOff);
+  if (!once.length) return "";
+  const used = (p) => S.entries.filter((e) => e.projectId === p.id).length;
+  return `<section class="card once-card">
+    <div class="card-head"><h2>Used Once</h2><span class="small muted">Projects you added while logging time. Save any you will use again.</span></div>
+    <div>${once.map((p) => `<div class="once-row"><span class="num">${esc(p.wo)}</span><span class="ellipsis" style="flex:1">${esc(p.name)}</span>
+      <span class="small muted">${used(p)} ${used(p) === 1 ? "entry" : "entries"}</span>
+      <button class="btn sm" data-act="proj-keep" data-id="${p.id}">${ic("plus", "sm")}Save to My Projects</button>
+      ${used(p) ? "" : `<button class="icon-btn" data-act="proj-once-del" data-id="${p.id}" title="Remove">${ic("x", "sm")}</button>`}</div>`).join("")}</div>
+  </section>`;
+}
+Object.assign(EXTRA_ACT, {
+  "proj-keep": (el) => keepProject(proj(el.dataset.id)),
+  "proj-once-del": (el) => withUndo("Removed", ["projects"], () => { S.projects = S.projects.filter((p) => p.id !== el.dataset.id); }),
+});

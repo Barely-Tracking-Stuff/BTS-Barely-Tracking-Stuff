@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.17.0";
 
 /* ================= Helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);

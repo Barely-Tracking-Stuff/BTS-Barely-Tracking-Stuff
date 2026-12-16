@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION when you deploy changes.
-const VERSION = "bts-1.16.0";
+const VERSION = "bts-1.17.0";
 const FILES = ["./", "index.html", "app.js", "ui.js", "icon-data.js", "outlook-sync.js", "tour.js", "extras.js", "io.js", "codes.js", "starting-projects.js", "xlsx.js", "manifest.webmanifest", "icon.svg", "img/ecri-tools.png", "img/bulk-labour.png", "img/bulk-options.png", "img/update-live.png", "icon-192.png", "icon-512.png", "icon-maskable.png", "icon.ico"];
 
 self.addEventListener("install", (e) => {
