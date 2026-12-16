@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.17.1";
 
 /* ================= Helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -156,10 +156,11 @@ async function loadState() {
   S.settings = { ...DEFAULT_SETTINGS, ...S.settings };
   if (!S.projects.length && !(await DB.get("seeded"))) {
     S.projects = [];
-    SEED_PROJECTS.forEach(([name, wo]) => S.projects.push({ id: uid(), wo, name, site: "", defaultResponse: "", defaultBillable: true, archived: false, color: nextProjectColour() }));
+    SEED_PROJECTS.forEach(([name, wo]) => S.projects.push({ id: uid(), wo: cleanWO(wo), name, site: "", defaultResponse: "", defaultBillable: true, archived: false, color: nextProjectColour() }));
     await DB.set("seeded", true);
     save("projects");
   }
+  S.projects.forEach((p) => { if (p.wo != null) p.wo = cleanWO(p.wo); }); // tidy work orders saved with spaces
   ensureProjectColours();
   if (!Object.keys(S.codes).length) resetCodes(false);
   S.tasks.forEach((t) => normTask(t)); // older tasks get priority/stage fields
@@ -217,7 +218,9 @@ const entryCol = (e) => pcol(proj(e.projectId));
 const projDot = (p, extra = "") => `<span class="dot" style="background:${pcol(p)}${extra}"></span>`;
 const projChip = (p) => (p ? `<span class="pill pchip" style="--pc:${pcol(p)}">${projDot(p)}${esc(p.name)}</span>` : "");
 const projLabel = (p) => (p ? `${p.name} (${p.wo})` : "No project");
-const entryWO = (e) => (proj(e.projectId)?.wo ?? e.wo ?? "");
+// Work orders never contain spaces, so strip any that get typed or pasted in
+const cleanWO = (s) => String(s ?? "").replace(/\s+/g, "");
+const entryWO = (e) => cleanWO(proj(e.projectId)?.wo ?? e.wo ?? "");
 const entryProjName = (e) => proj(e.projectId)?.name ?? e.projectName ?? "";
 const isWorkday = (d) => { const w = parseDate(d).getDay(); return w !== 0 && w !== 6; };
 
